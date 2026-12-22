@@ -21,6 +21,7 @@ struct SettingsView: View {
                 case .general: GeneralSection(model: model)
                 case .polish: PolishSection(model: model)
                 case .glossary: GlossarySection(model: model)
+                case .commands: CommandsSection(model: model)
                 case .history: HistorySection(model: model)
                 }
             }

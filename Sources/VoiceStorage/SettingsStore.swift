@@ -49,6 +49,13 @@ public final class SettingsStore: SettingsStoring {
         if let v = value(Hotkey.self, "hotkey") { result.hotkey = v }
         if let v = value(PolishEngine.self, "engine") { result.engine = v }
         if let v = value(Bool.self, "codexFallback") { result.codexFallback = v }
+        func list<T: Decodable>(_ type: T.Type, _ name: String) -> [T]? {
+            (object[name] as? [Any])?.compactMap { item in
+                guard JSONSerialization.isValidJSONObject(item),
+                      let data = try? JSONSerialization.data(withJSONObject: item) else { return nil }
+                return try? JSONDecoder().decode(T.self, from: data)
+            }
+        }
         if let v = object["glossary"] as? [Any] {
             result.glossary = v.compactMap { item in
                 // Older versions saved only the spelling.
@@ -58,6 +65,8 @@ public final class SettingsStore: SettingsStoring {
                 return try? JSONDecoder().decode(GlossaryTerm.self, from: data)
             }
         }
+        if let v = list(SpokenCommand.self, "commands") { result.commands = v }
+        if let v = list(SpokenSymbol.self, "symbols") { result.symbols = v }
         if let v = value(Bool.self, "pauseMedia") { result.pauseMedia = v }
         if let v = value(Bool.self, "keepHistory") { result.keepHistory = v }
         return result
