@@ -1,5 +1,6 @@
 import AppKit
 import AVFoundation
+import VoiceAgent
 import VoiceCore
 import VoiceFlow
 import VoiceInsert
@@ -15,10 +16,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private let settings = SettingsStore()
     private let history = HistoryStore()
     private let inserter = TrustPromptingInserter()
+    private let runs = AgentRunStore()
     private let hotkeys = CarbonHotkeys()
+    private let agentHotkeys = CarbonHotkeys()
     private let media = MediaController()
     private let activity = DictationActivity()
     private var controller: DictationController!
+    private var agent: AgentController!
     private var menu: StatusMenu!
     private var settingsWindow: SettingsWindowController?
     private var signals: [any DispatchSourceSignal] = []
@@ -28,23 +32,33 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         let panel = LivePanel { [inserter] in inserter.copy($0) }
         controller = DictationController(speech: AppleSpeechService(), polish: CLIPolishService(), inserter: inserter,
                                          panel: panel, hotkeys: hotkeys, settings: settings, history: history, media: media)
+        let screen = MacScreen(frontmost: { [inserter] in inserter.currentTarget() },
+                               paste: { [inserter] in await inserter.insert($0, into: $1) })
+        agent = AgentController(speech: AppleSpeechService(), brains: AgentBrains(), screen: screen,
+                                panel: LivePanel(isAgent: true) { [inserter] in inserter.copy($0) },
+                                hotkeys: agentHotkeys, settings: settings, runs: runs)
         menu = StatusMenu(
             hotkey: settings.settings.hotkey,
+            agentHotkey: settings.settings.agentHotkey,
             isTrusted: { [inserter] in inserter.isTrusted },
             hasRecentResult: { [weak self] in self?.controller.lastResult != nil },
             onToggle: { [weak self] in self?.toggle() },
+            onAgent: { [weak self] in self?.toggleAgent() },
             onCopyRecent: { [weak self] in self?.copyRecent() },
             onSettings: { [weak self] in self?.openSettings() },
             onRequestTrust: { [inserter] in inserter.requestTrust() },
             onQuit: { NSApp.terminate(nil) })
         controller.onStateChange = { [weak self] in self?.stateChanged($0) }
+        agent.onStateChange = { [weak self] in self?.agentStateChanged($0) }
         settings.onChange = { [weak self] in
             self?.menu.hotkey = $0.hotkey
+            self?.menu.agentHotkey = $0.agentHotkey
         }
 
         quitOnSignals()
         returnFocusWhenWindowsClose()
         if let message = register(settings.settings.hotkey) { reportHotkeyFailure(message) }
+        if let message = registerAgent(settings.settings.agentHotkey) { reportHotkeyFailure(message) }
         requestPermissions()
     }
 
@@ -58,6 +72,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     /// Also reached by the Quit menu item, signals and logout.
     func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
+        agent.cancel()
         // While pasting, the clipboard holds our text for a moment: let it be restored first.
         if controller.state == .inserting {
             quitPending = true
@@ -71,11 +86,28 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     func applicationWillTerminate(_ notification: Notification) {
         media.resumeBeforeQuit()
         history.flush()
+        runs.flush()
     }
 
     private func toggle() {
-        guard !quitPending else { return }
+        // One microphone and one Escape key: the two features take turns.
+        guard !quitPending, agent.state == .idle else { return }
         controller.toggle()
+    }
+
+    private func toggleAgent() {
+        guard !quitPending, controller.state == .idle else { return }
+        guard inserter.isTrusted else { return inserter.requestTrust() }
+        agent.toggle()
+    }
+
+    private func agentStateChanged(_ state: AgentController.State) {
+        switch state {
+        case .idle: menu.state = .idle
+        case .starting, .listening: menu.state = .commanding
+        case .finishing, .working, .confirming: menu.state = .working
+        }
+        activity.update(isIdle: state == .idle)
     }
 
     private func stateChanged(_ state: DictationController.State) {
@@ -110,11 +142,24 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         }
     }
 
+    private func registerAgent(_ hotkey: Hotkey) -> String? {
+        do {
+            try agentHotkeys.registerToggle(hotkey) { [weak self] in
+                guard let self, self.settingsWindow?.isRecordingHotkey != true else { return }
+                self.toggleAgent()
+            }
+            return nil
+        } catch {
+            return error.localizedDescription
+        }
+    }
+
     private func openSettings() {
         if settingsWindow == nil {
             settingsWindow = SettingsWindowController(
-                settings: settings, history: history, termReader: CLITermReader(),
+                settings: settings, history: history, runs: runs, termReader: CLITermReader(),
                 applyHotkey: { [weak self] in self?.register($0) },
+                applyAgentHotkey: { [weak self] in self?.registerAgent($0) },
                 formatHotkey: { $0.displayString },
                 isAccessibilityTrusted: { [inserter] in inserter.isTrusted },
                 requestAccessibility: { [inserter] in inserter.requestTrust() })

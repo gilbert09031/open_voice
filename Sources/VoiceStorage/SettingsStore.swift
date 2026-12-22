@@ -3,6 +3,7 @@ import VoiceCore
 
 extension Notification.Name {
     static let voiceSettingsChanged = Notification.Name("VoiceInput.settingsChanged")
+    static let voiceAgentRunsChanged = Notification.Name("VoiceInput.agentRunsChanged")
     static let voiceHistoryChanged = Notification.Name("VoiceInput.historyChanged")
 }
 
@@ -69,6 +70,13 @@ public final class SettingsStore: SettingsStoring {
         if let v = list(SpokenSymbol.self, "symbols") { result.symbols = v }
         if let v = value(Bool.self, "pauseMedia") { result.pauseMedia = v }
         if let v = value(Bool.self, "keepHistory") { result.keepHistory = v }
+        if let v = value(Hotkey.self, "agentHotkey") { result.agentHotkey = v }
+        if let v = value(AgentModel.self, "agentModel") { result.agentModel = v }
+        if let v = object["agentBlockedApps"] as? [Any] { result.agentBlockedApps = v.compactMap { $0 as? String } }
+        // Someone may already dictate with the key that is now the default for computer use.
+        if result.agentHotkey == result.hotkey {
+            result.agentHotkey = result.hotkey == .agentStandard ? .standard : .agentStandard
+        }
         return result
     }
 }

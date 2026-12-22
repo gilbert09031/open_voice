@@ -6,8 +6,10 @@ import VoiceCore
 public final class SettingsWindowController {
     private let settings: any SettingsStoring
     private let history: any HistoryStoring
+    private let runs: (any AgentRunStoring)?
     private let termReader: (any TermReading)?
     private let applyHotkey: (Hotkey) -> String?
+    private let applyAgentHotkey: (Hotkey) -> String?
     private let formatHotkey: (Hotkey) -> String
     private let isAccessibilityTrusted: () -> Bool
     private let requestAccessibility: () -> Void
@@ -19,15 +21,19 @@ public final class SettingsWindowController {
     /// - Parameter applyHotkey: registers the hotkey; returns a user-facing message if refused.
     public init(settings: any SettingsStoring,
                 history: any HistoryStoring,
+                runs: (any AgentRunStoring)? = nil,
                 termReader: (any TermReading)? = nil,
                 applyHotkey: @escaping (Hotkey) -> String?,
+                applyAgentHotkey: @escaping (Hotkey) -> String? = { _ in nil },
                 formatHotkey: @escaping (Hotkey) -> String,
                 isAccessibilityTrusted: @escaping () -> Bool,
                 requestAccessibility: @escaping () -> Void) {
         self.settings = settings
         self.history = history
+        self.runs = runs
         self.termReader = termReader
         self.applyHotkey = applyHotkey
+        self.applyAgentHotkey = applyAgentHotkey
         self.formatHotkey = formatHotkey
         self.isAccessibilityTrusted = isAccessibilityTrusted
         self.requestAccessibility = requestAccessibility
@@ -48,8 +54,8 @@ public final class SettingsWindowController {
     }
 
     private func makeWindow() -> NSWindow {
-        let model = SettingsModel(store: settings, history: history, termReader: termReader,
-                                  applyHotkey: applyHotkey, formatHotkey: formatHotkey,
+        let model = SettingsModel(store: settings, history: history, runs: runs, termReader: termReader,
+                                  applyHotkey: applyHotkey, applyAgentHotkey: applyAgentHotkey, formatHotkey: formatHotkey,
                                   isTrusted: isAccessibilityTrusted, requestTrust: requestAccessibility)
         let host = NSHostingController(rootView: SettingsView(model: model))
         host.sizingOptions = []
@@ -104,6 +110,8 @@ public final class SettingsWindowController {
     @_spi(Checks) public func select(_ section: SettingsSection) { model?.section = section }
 
     @_spi(Checks) public func beginRecording() { model?.startRecording() }
+
+    @_spi(Checks) public func beginRecordingAgent() { model?.startRecording(.agent) }
 
     @_spi(Checks) public func recordKey(_ keyCode: UInt16, _ flags: NSEvent.ModifierFlags) {
         model?.record(keyCode: keyCode, flags: flags)

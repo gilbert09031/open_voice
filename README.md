@@ -2,7 +2,7 @@
   <img src="docs/images/icon.png" width="128" alt="VoiceInput 아이콘">
   <h1>VoiceInput</h1>
   <p><b>말하면, 다듬어서, 커서 위치에 넣어 주는 macOS 메뉴 막대 앱</b></p>
-  <p>Claude · ChatGPT 지원 | macOS 26 · Swift</p>
+  <p>Claude · ChatGPT · OpenCode 지원 | macOS 26 · Swift</p>
 </div>
 
 <picture>
@@ -25,17 +25,19 @@
 - **단어장**: 자주 틀리는 이름과 기술 용어를 올바른 표기로 고칩니다.
 - **말로 명령어 넣기**: "해시태그 123"은 `#123`으로 적습니다.
 - **미디어 일시정지**: 녹음하는 동안 음악을 멈췄다가 다시 재생합니다.
+- **컴퓨터 유즈 (실험적)**: 말로 시키면 앞에 있는 앱을 대신 조작합니다. 전송이나 삭제로 보이는 동작은 먼저 묻습니다.
 
 ## 지원하는 AI
 
 이미 로그인해 둔 도구를 그대로 씁니다. 앱에 API 키를 따로 입력하지 않습니다.
 
-| 서비스 | 연결 방법 |
-| --- | --- |
-| **Claude** (기본) | Claude Code CLI 로그인 |
-| **ChatGPT** | Codex CLI 로그인 |
+| 서비스 | 연결 방법 | 문장 다듬기 | 컴퓨터 유즈 |
+| --- | --- | :---: | :---: |
+| **Claude** (기본) | Claude Code CLI 로그인 | ✅ | ✅ |
+| **ChatGPT** | Codex CLI 로그인 | ✅ | ✅ |
+| **OpenCode** | OpenCode에 연결한 OpenGateway 키 (DeepSeek) | — | ✅ |
 
-설정의 **다듬기**에서 고르며, 각 구독의 사용량을 씁니다.
+모델은 설정의 **다듬기**와 **컴퓨터 유즈**에서 각각 고릅니다. Claude와 ChatGPT는 구독 사용량을 쓰고, OpenCode는 사용한 만큼 요금이 나갑니다.
 
 ## 시작하기
 
@@ -58,6 +60,7 @@ open ~/Applications/VoiceInput.app
 | 키 | 동작 |
 | --- | --- |
 | 오른쪽 Control | 받아쓰기 시작 / 끝내기 |
+| 오른쪽 Control + 오른쪽 Shift | 컴퓨터 유즈 시작 / 끝내기 |
 | Esc | 취소 |
 
 단축키, 단어장, 명령어, 기록은 메뉴 막대 아이콘 → **설정…**에서 바꿉니다. Enter는 누르지 않으므로 받아쓴 메시지가 저절로 전송되지 않습니다.
@@ -68,7 +71,8 @@ open ~/Applications/VoiceInput.app
 | --- | --- |
 | 음성 | 이 Mac. 저장하지 않습니다 |
 | 받아쓴 글과 관련 용어 | 다듬을 때 Anthropic(Claude) 또는 OpenAI(Codex)로 전송 |
-| 받아쓰기 기록 | 이 Mac의 `~/Library/Application Support/VoiceInput`에 최근 50개. 끄거나 지울 수 있습니다 |
+| 컴퓨터 유즈 명령과 앞에 있는 앱의 글자 | 고른 모델의 서비스로 전송 |
+| 받아쓰기와 컴퓨터 유즈 기록 | 이 Mac의 `~/Library/Application Support/VoiceInput`에 각각 최근 50개. 끄거나 지울 수 있습니다 |
 
 - 엔진을 **원문 그대로**로 바꾸면 받아쓴 글을 보내지 않습니다.
 - 틀리는 표기 없이 추가한 용어는 한글 발음을 만들기 위해 Claude로 한 번 전송됩니다. 엔진 설정과 관계없습니다.
@@ -76,6 +80,16 @@ open ~/Applications/VoiceInput.app
 - 붙여 넣을 때 쓴 클립보드는 잠시 뒤 원래 내용으로 되돌립니다. 원래 내용이 너무 크면 되돌리지 못합니다.
 
 ## 자세히
+
+<details>
+<summary><b>컴퓨터 유즈의 동작과 안전 규칙</b></summary>
+
+- 화면을 사진으로 찍지 않고, 손쉬운 사용으로 버튼과 글자 목록을 읽습니다. 이름이 없는 그림이나 캔버스 속 내용은 알아보지 못합니다.
+- 전송·삭제·결제로 보이는 버튼, Return 키, 이름 없는 버튼, 기존 글 덮어쓰기는 실행 전에 묻습니다. 검색창과 주소창의 Return은 묻지 않습니다. **이름으로 판단하므로 놓칠 수 있습니다.**
+- 암호 관리 앱, 터미널, 시스템 설정은 항상 제외합니다. 메신저도 처음에는 제외되어 있으며 설정에서 풀 수 있습니다.
+- 도중에 다른 앱으로 옮기면 멈춥니다. 한 번에 최대 25단계까지 실행합니다.
+
+</details>
 
 <details>
 <summary><b>동작 방식과 자원 사용</b></summary>
@@ -112,7 +126,7 @@ open ~/Applications/VoiceInput.app
 swift run -c release VoicePolishChecks
 ```
 
-`Speech`, `Polish`, `Media`, `Insert`, `UI`, `Storage`, `Flow`가 있습니다.
+`Speech`, `Polish`, `Agent`, `Media`, `Insert`, `UI`, `Storage`, `Flow`가 있습니다.
 
 음성 파일로 전체 흐름을 시험할 수도 있습니다. 붙여넣기와 기록 저장은 하지 않지만, 설정에서 고른 AI는 실제로 호출합니다.
 
@@ -129,4 +143,4 @@ dist/VoiceInput.app/Contents/MacOS/VoiceInput --simulate /tmp/test.aiff
 
 ---
 
-개인이 만든 비공식 앱이며 Anthropic, OpenAI, Apple과 관련이 없습니다. 각 AI 서비스는 각자 자기 계정과 해당 서비스의 약관에 따라 사용해야 합니다.
+개인이 만든 비공식 앱이며 Anthropic, OpenAI, Apple, OpenCode와 관련이 없습니다. 각 AI 서비스는 각자 자기 계정과 해당 서비스의 약관에 따라 사용해야 합니다.

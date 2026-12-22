@@ -13,7 +13,7 @@ struct HistorySection: View {
     var body: some View {
         Form {
             Section {
-                Toggle("받아쓰기 기록 저장", isOn: Binding(
+                Toggle("받아쓰기와 컴퓨터 유즈 기록 저장", isOn: Binding(
                     get: { model.settings.keepHistory },
                     set: { model.setKeepHistory($0) }))
                 LabeledContent("저장된 기록 \(model.history.count)개") {
