@@ -1,0 +1,12 @@
+// swift-tools-version: 6.2
+import PackageDescription
+
+let v5: [SwiftSetting] = [.swiftLanguageMode(.v5)]
+
+let package = Package(
+    name: "VoiceInput",
+    platforms: [.macOS(.v26)],
+    targets: [
+        .target(name: "VoiceCore", swiftSettings: v5),
+    ]
+)
