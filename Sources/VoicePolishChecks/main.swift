@@ -305,6 +305,7 @@ if let index = CommandLine.arguments.firstIndex(of: "--live") {
     await liveChecks(only: Array(CommandLine.arguments.dropFirst(index + 1)))
 } else {
     await fakeChecks()
+    await vocabularyChecks()
 }
 try? FileManager.default.removeItem(at: temp)
 print(failures == 0 ? "all checks passed" : "\(failures) check(s) failed")
