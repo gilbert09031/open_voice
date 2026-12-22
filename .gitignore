@@ -1,0 +1,20 @@
+.DS_Store
+.build/
+.build-*/
+.swiftpm/
+dist/
+
+# Personal data. The app keeps it in ~/Library/Application Support/VoiceInput; never commit a copy.
+history*.json
+agent-runs*.json
+*.wav
+*.aiff
+*.m4a
+*.caf
+.env*
+*.p12
+*.pem
+*.key
+
+# Written by the UI and settings checks.
+docs/screens/
