@@ -8,5 +8,6 @@ let package = Package(
     platforms: [.macOS(.v26)],
     targets: [
         .target(name: "VoiceCore", swiftSettings: v5),
+        .target(name: "VoiceSpeech", dependencies: ["VoiceCore"], swiftSettings: v5),
     ]
 )
