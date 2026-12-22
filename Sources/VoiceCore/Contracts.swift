@@ -146,6 +146,10 @@ public enum PanelPhase: Sendable, Equatable {
     /// Final state. `note` is set when something fell back (raw text used, only copied).
     case done(text: String, note: String?)
     case failed(message: String)
+    /// Computer use: what is being done right now.
+    case working(step: String)
+    /// Computer use: waits for the user to allow or refuse one action.
+    case confirm(question: String)
 }
 
 @MainActor

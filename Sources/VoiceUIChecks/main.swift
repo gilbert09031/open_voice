@@ -215,6 +215,34 @@ for (name, update, phase) in shots {
 check("rendered every phase in light and dark", written == shots.count * 2, "\(written) files in docs/screens")
 panel.hide(after: 0)
 
+// Computer use
+let agentPanel = LivePanel(isAgent: true) { _ in }
+var decisions: [Bool] = []
+agentPanel.onDecision = { decisions.append($0) }
+let command = TranscriptUpdate(finalized: "메모 앱에서 지난주 장보기 메모만 삭제해 줘")
+let agentShots: [(String, TranscriptUpdate, PanelPhase)] = [
+    ("agent-listening", TranscriptUpdate(), .listening),
+    ("agent-working", command, .working(step: "‘장보기 (지난주)’ 누르는 중")),
+    ("agent-confirm", command, .confirm(question: "‘삭제’ 버튼을 누를까요?")),
+    ("agent-confirm-long", command, .confirm(question: "Return 키를 누를까요? 내용이 전송될 수 있어요.\n" + String(repeating: "내일 오후 회의는 네 시로 옮겼습니다. ", count: 6))),
+]
+for (name, update, phase) in agentShots {
+    for (mode, appearance) in [("light", NSAppearance.Name.aqua), ("dark", .darkAqua)] {
+        agentPanel.show()
+        agentPanel.update(update)
+        pump(0.12)
+        agentPanel.setPhase(phase)
+        try? agentPanel.snapshotPNG(appearance: NSAppearance(named: appearance)!)?
+            .write(to: screens.appendingPathComponent("\(name)-\(mode).png"))
+    }
+}
+agentPanel.clickDecision(false)
+agentPanel.clickDecision(true)
+agentPanel.setPhase(.working(step: "진행"))
+agentPanel.clickDecision(true)
+check("question buttons answer only while asking", decisions == [false, true], "\(decisions)")
+agentPanel.hide(after: 0)
+
 // Hotkeys
 func combo(_ key: Int) -> Hotkey { Hotkey(keyCode: UInt32(key), modifiers: UInt32(cmdKey | controlKey | optionKey | shiftKey)) }
 let escape = Hotkey(keyCode: UInt32(kVK_Escape), modifiers: 0)
