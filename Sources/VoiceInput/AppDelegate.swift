@@ -3,6 +3,7 @@ import AVFoundation
 import VoiceCore
 import VoiceFlow
 import VoiceInsert
+import VoiceMedia
 import VoicePolish
 import VoiceSpeech
 import VoiceStorage
@@ -15,6 +16,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private let history = HistoryStore()
     private let inserter = TrustPromptingInserter()
     private let hotkeys = CarbonHotkeys()
+    private let media = MediaController()
     private let activity = DictationActivity()
     private var controller: DictationController!
     private var menu: StatusMenu!
@@ -25,7 +27,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     func applicationDidFinishLaunching(_ notification: Notification) {
         let panel = LivePanel { [inserter] in inserter.copy($0) }
         controller = DictationController(speech: AppleSpeechService(), polish: CLIPolishService(), inserter: inserter,
-                                         panel: panel, hotkeys: hotkeys, settings: settings, history: history)
+                                         panel: panel, hotkeys: hotkeys, settings: settings, history: history, media: media)
         menu = StatusMenu(
             hotkey: settings.settings.hotkey,
             isTrusted: { [inserter] in inserter.isTrusted },
@@ -67,6 +69,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     func applicationWillTerminate(_ notification: Notification) {
+        media.resumeBeforeQuit()
         history.flush()
     }
 

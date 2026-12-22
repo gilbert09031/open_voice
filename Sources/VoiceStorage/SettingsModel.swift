@@ -146,6 +146,8 @@ final class SettingsModel {
         }
     }
 
+    func setPauseMedia(_ on: Bool) { change { $0.pauseMedia = on } }
+
     // MARK: Polishing
 
     func setEngine(_ engine: PolishEngine) { change { $0.engine = engine } }

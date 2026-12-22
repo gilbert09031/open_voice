@@ -181,6 +181,8 @@ public struct AppSettings: Codable, Sendable, Equatable {
     public var engine: PolishEngine = .claude
     public var codexFallback = false
     public var glossary: [String] = ["React Query", "Pull Request", "TypeScript", "GitHub Actions", "Docker", "useEffect"]
+    /// Pause music and video while dictating.
+    public var pauseMedia = true
     public var keepHistory = true
     public init() {}
     public var polishOptions: PolishOptions {
