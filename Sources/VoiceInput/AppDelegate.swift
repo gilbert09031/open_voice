@@ -113,7 +113,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private func openSettings() {
         if settingsWindow == nil {
             settingsWindow = SettingsWindowController(
-                settings: settings, history: history,
+                settings: settings, history: history, termReader: CLITermReader(),
                 applyHotkey: { [weak self] in self?.register($0) },
                 formatHotkey: { $0.displayString },
                 isAccessibilityTrusted: { [inserter] in inserter.isTrusted },

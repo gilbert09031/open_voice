@@ -123,17 +123,18 @@ private final class CLIPolishSession: PolishSession, @unchecked Sendable {
             take()?.terminate()
             return result(raw, .raw)
         }
+        let request = PolishText.wrap(text, terms: Vocabulary.matches(in: text, glossary: options.glossary))
 
         var engine = options.engine
         // Long dictation takes long to rewrite, so there is no limit unless one is asked for; Escape stops waiting.
         func deadline(_ limit: TimeInterval?) -> DispatchTime { limit.map { .now() + $0 } ?? .distantFuture }
-        var attempt = await ask(engine, text, deadline: deadline(engine == .codex ? codexTimeout : options.timeout))
+        var attempt = await ask(engine, request, deadline: deadline(engine == .codex ? codexTimeout : options.timeout))
         var firstFailure: (Failure, PolishEngine)?
         if engine == .claude, options.codexFallback, case .failure(let failure) = attempt,
            failure != .timedOut, failure != .cancelled {
             firstFailure = (failure, engine)
             engine = .codex
-            attempt = await ask(engine, text, deadline: deadline(codexTimeout))
+            attempt = await ask(engine, request, deadline: deadline(codexTimeout))
         }
 
         switch attempt {
@@ -157,7 +158,7 @@ private final class CLIPolishSession: PolishSession, @unchecked Sendable {
     }
 
     /// One request. The process is gone when this returns.
-    private func ask(_ engine: PolishEngine, _ text: String, deadline: DispatchTime) async -> Attempt {
+    private func ask(_ engine: PolishEngine, _ request: String, deadline: DispatchTime) async -> Attempt {
         var mayRestart = true
         while true {
             let running: CLIProcess
@@ -170,7 +171,7 @@ private final class CLIPolishSession: PolishSession, @unchecked Sendable {
                 return .failure(.failed)
             }
 
-            running.send(input(engine, text), closeInput: engine == .codex)
+            running.send(input(engine, request), closeInput: engine == .codex)
             let reply = await running.waitForReply(until: deadline)
             running.terminate()
             release(running)
@@ -224,7 +225,7 @@ private final class CLIPolishSession: PolishSession, @unchecked Sendable {
         } else {
             arguments = ["-p", "--safe-mode", "--model", "haiku", "--effort", "low", "--tools", "",
                          "--no-session-persistence",
-                         "--disable-slash-commands", "--strict-mcp-config", "--system-prompt", PolishText.systemPrompt(glossary: options.glossary),
+                         "--disable-slash-commands", "--strict-mcp-config", "--system-prompt", PolishText.systemPrompt,
                          "--input-format", "stream-json", "--output-format", "stream-json", "--verbose"]
         }
         do {
@@ -237,11 +238,11 @@ private final class CLIPolishSession: PolishSession, @unchecked Sendable {
         }
     }
 
-    private func input(_ engine: PolishEngine, _ text: String) -> Data {
+    private func input(_ engine: PolishEngine, _ request: String) -> Data {
         if engine == .codex {
-            return Data((PolishText.systemPrompt(glossary: options.glossary) + "\n\n" + PolishText.wrap(text) + "\n").utf8)
+            return Data((PolishText.systemPrompt + "\n\n" + request + "\n").utf8)
         }
-        let message: [String: Any] = ["type": "user", "message": ["role": "user", "content": PolishText.wrap(text)]]
+        let message: [String: Any] = ["type": "user", "message": ["role": "user", "content": request]]
         var data = (try? JSONSerialization.data(withJSONObject: message)) ?? Data()
         data.append(0x0A)
         return data

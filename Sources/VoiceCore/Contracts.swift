@@ -50,10 +50,10 @@ public struct PolishOptions: Sendable, Equatable {
     public var engine: PolishEngine
     /// Try Codex when Claude fails quickly (not logged in, limit reached). Never after a timeout.
     public var codexFallback: Bool
-    public var glossary: [String]
+    public var glossary: [GlossaryTerm]
     /// Seconds to wait for Claude; nil waits until it answers or the user cancels.
     public var timeout: TimeInterval?
-    public init(engine: PolishEngine = .claude, codexFallback: Bool = false, glossary: [String] = [], timeout: TimeInterval? = nil) {
+    public init(engine: PolishEngine = .claude, codexFallback: Bool = false, glossary: [GlossaryTerm] = [], timeout: TimeInterval? = nil) {
         self.engine = engine
         self.codexFallback = codexFallback
         self.glossary = glossary
@@ -180,7 +180,7 @@ public struct AppSettings: Codable, Sendable, Equatable {
     public var hotkey: Hotkey = .standard
     public var engine: PolishEngine = .claude
     public var codexFallback = false
-    public var glossary: [String] = ["React Query", "Pull Request", "TypeScript", "GitHub Actions", "Docker", "useEffect"]
+    public var glossary = AppSettings.defaultGlossary
     /// Pause music and video while dictating.
     public var pauseMedia = true
     public var keepHistory = true

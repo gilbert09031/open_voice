@@ -233,6 +233,9 @@ public final class DictationController {
 
         let text = result.text.isBlank ? raw : result.text
         lastResult = text
+        var counted = settings.settings
+        counted.countUses(in: text)
+        settings.settings = counted
         state = .inserting
         let outcome = await inserter.insert(text, into: utterance.target)
 

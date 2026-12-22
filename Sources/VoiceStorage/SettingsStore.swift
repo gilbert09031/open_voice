@@ -49,7 +49,15 @@ public final class SettingsStore: SettingsStoring {
         if let v = value(Hotkey.self, "hotkey") { result.hotkey = v }
         if let v = value(PolishEngine.self, "engine") { result.engine = v }
         if let v = value(Bool.self, "codexFallback") { result.codexFallback = v }
-        if let v = object["glossary"] as? [Any] { result.glossary = v.compactMap { $0 as? String } }
+        if let v = object["glossary"] as? [Any] {
+            result.glossary = v.compactMap { item in
+                // Older versions saved only the spelling.
+                if let text = item as? String { return AppSettings.defaultGlossary.first { $0.text == text } ?? GlossaryTerm(text) }
+                guard JSONSerialization.isValidJSONObject(item),
+                      let data = try? JSONSerialization.data(withJSONObject: item) else { return nil }
+                return try? JSONDecoder().decode(GlossaryTerm.self, from: data)
+            }
+        }
         if let v = value(Bool.self, "pauseMedia") { result.pauseMedia = v }
         if let v = value(Bool.self, "keepHistory") { result.keepHistory = v }
         return result

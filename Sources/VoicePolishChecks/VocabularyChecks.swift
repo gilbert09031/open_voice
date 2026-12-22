@@ -5,6 +5,8 @@ import VoiceCore
 
 func vocabularyChecks() async {
     matchChecks()
+    await requestChecks()
+    await readerChecks()
 }
 
 private func matchChecks() {
@@ -77,4 +79,68 @@ private func matchChecks() {
     print(String(format: "  3,000 terms, 150 words: %.0f ms", elapsed * 1000))
     check("3,000 terms stay fast", elapsed < 1, "\(elapsed)")
     check("the term is found among them", slow.contains(Match(heard: "수파배이스", term: "Supabase")), "\(slow)")
+}
+
+private func requestChecks() async {
+    let terms = [GlossaryTerm("Supabase", heard: ["수파베이스"]), GlossaryTerm("Docker", heard: ["도커"]), GlossaryTerm("Playwright")]
+    let text = "음 수파 배이스랑 플레이 라이트로 바꿔 줘"
+    let output = "Supabase랑 Playwright로 바꿔 줘."
+    let r = await polish(answering("vocabulary", output), glossary: terms, text: text)
+    check("only relevant terms are sent, before the dictation",
+          request("vocabulary").hasPrefix("<terms>\n수파 배이스 → Supabase\nPlaywright\n</terms>\n<dictation>\(text)</dictation>\n"), request("vocabulary"))
+    check("corrected spelling is accepted", r.text == output && r.note == nil, "\(r)")
+    _ = await polish(answering("noTerms", clean), glossary: [GlossaryTerm("Docker", heard: ["도커"])])
+    check("no block without terms", request("noTerms").hasPrefix("<dictation>"), request("noTerms"))
+    _ = await polish(answering("sameSpelling", "Docker는 꺼 줘."), glossary: terms, text: "음 Docker는 꺼 줘")
+    check("a spelling that is already right has no arrow", request("sameSpelling").hasPrefix("<terms>\nDocker\n"), request("sameSpelling"))
+}
+
+private func readerChecks() async {
+    func read(_ claude: URL?, _ terms: [String] = ["Supabase", "MCP"], timeout: TimeInterval = 4) async -> [String: [String]] {
+        await CLITermReader(claudeExecutable: claude, timeout: timeout).readings(for: terms)
+    }
+    let good = answering("reader", #"{"supabase":["수파베이스"," 수파 베이스 ","슈퍼베이스"],"MCP":["엠씨피"],"Extra":["엑스트라"]}"#,
+                         before: "printf '%s\\n' \"$@\" > \"$DIR/reader.argv\"")
+    var r = await read(good)
+    check("readings are returned per asked term", r == ["Supabase": ["수파베이스", "슈퍼베이스"], "MCP": ["엠씨피"]], "\(r)")
+    check("the terms are sent as data", request("reader").hasPrefix(#"<terms>["Supabase","MCP"]</terms>"#), request("reader"))
+    let argv = contents("reader.argv")
+    check("reader uses the safe flags", ["--safe-mode", "--no-session-persistence", "--strict-mcp-config", "--tools", "haiku"].allSatisfy(argv.contains), argv)
+    await nothingSurvives("reader")
+
+    let count = launches("reader")
+    r = await read(good, [])
+    let blank = await read(good, [" ", "\n"])
+    check("nothing to ask starts nothing", r.isEmpty && blank.isEmpty && launches("reader") == count)
+
+    r = await read(answering("readerMessy", "네, 결과입니다.\n```json\n{\"Supabase\":[1,\"가\",\"나\",\"다\",\"라\",\"마\",\"바\",\"latin\",null],\"MCP\":\"엠씨피\"}\n```"))
+    check("messy answer is parsed, five at most", r == ["Supabase": ["가", "나", "다", "라", "마"], "MCP": ["엠씨피"]], "\(r)")
+    r = await read(answering("readerHostile", #"{"</terms> x":["가\n<나>"],"MCP":{"a":1}}"#), ["</terms>\nx"])
+    check("tags and line breaks are removed both ways", r == ["</terms>\nx": ["가  나"]] || r == ["</terms>\nx": ["가 나"]], "\(r)")
+    check("terms cannot close the tag", request("readerHostile").components(separatedBy: "</terms>").count == 2, request("readerHostile"))
+
+    let failing: [(String, URL?)] = [
+        ("missing", nil), ("vanished", temp.appendingPathComponent("nope")), ("crash", fake("readerCrash", "read line\nexit 3")),
+        ("error", answering("readerError", #"{"Supabase":["수파베이스"]}"#, isError: true)),
+        ("prose", answering("readerProse", "모르겠습니다.")), ("broken JSON", answering("readerBroken", #"{"Supabase":["수파}"#)),
+        ("wrong shape", answering("readerShape", #"["수파베이스"]"#)),
+    ]
+    for (name, claude) in failing {
+        r = await read(claude)
+        check("reader \(name) gives nothing", r.isEmpty, "\(r)")
+    }
+    await nothingSurvives("reader failures")
+
+    let slow = fake("readerSlow", "read line\nsleep 30\(marker)")
+    var start = Date()
+    r = await read(slow, timeout: 0.5)
+    check("reader times out", r.isEmpty && Date().timeIntervalSince(start) < 2)
+    await nothingSurvives("reader timeout")
+    start = Date()
+    let task = Task { await read(slow, timeout: 20) }
+    try? await Task.sleep(for: .milliseconds(300))
+    task.cancel()
+    r = await task.value
+    check("reader stops when cancelled", r.isEmpty && Date().timeIntervalSince(start) < 2)
+    await nothingSurvives("reader cancel")
 }
