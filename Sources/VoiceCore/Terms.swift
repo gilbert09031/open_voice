@@ -15,6 +15,26 @@ public struct GlossaryTerm: Codable, Sendable, Equatable, ExpressibleByStringLit
     public init(stringLiteral value: String) { self.init(value) }
 }
 
+/// A command said after its symbol's name: "슬래시 사이드" with `spoken` "사이드" becomes "/side".
+public struct SpokenCommand: Codable, Sendable, Equatable {
+    public var spoken: String
+    /// Complete, with its symbol.
+    public var written: String
+    public init(spoken: String, written: String) {
+        self.spoken = spoken
+        self.written = written
+    }
+}
+
+public struct SpokenSymbol: Codable, Sendable, Equatable {
+    public var symbol: String
+    public var names: [String]
+    public init(symbol: String, names: [String]) {
+        self.symbol = symbol
+        self.names = names
+    }
+}
+
 public extension AppSettings {
     static let defaultGlossary = [
         GlossaryTerm("React Query", heard: ["리액트 쿼리", "리에트 쿼리"]),
@@ -23,6 +43,17 @@ public extension AppSettings {
         GlossaryTerm("GitHub Actions", heard: ["깃허브 액션", "깃허브 액션스", "기터브 액션"]),
         GlossaryTerm("Docker", heard: ["도커"]),
         GlossaryTerm("useEffect", heard: ["유즈 이펙트"]),
+    ]
+    static let defaultCommands = [
+        SpokenCommand(spoken: "사이드", written: "/side"),
+        SpokenCommand(spoken: "사이드 챗", written: "/side"),
+        SpokenCommand(spoken: "컴팩트", written: "/compact"),
+        SpokenCommand(spoken: "코드 리뷰", written: "/code-review"),
+    ]
+    static let defaultSymbols = [
+        SpokenSymbol(symbol: "/", names: ["슬래시", "슬래쉬", "슬러시"]),
+        SpokenSymbol(symbol: "#", names: ["해시태그", "해시", "샵"]),
+        SpokenSymbol(symbol: "@", names: ["골뱅이", "앳"]),
     ]
 
     mutating func countUses(in text: String) {
