@@ -1,0 +1,56 @@
+import Foundation
+import VoiceCore
+
+extension Notification.Name {
+    static let voiceSettingsChanged = Notification.Name("VoiceInput.settingsChanged")
+    static let voiceHistoryChanged = Notification.Name("VoiceInput.historyChanged")
+}
+
+@MainActor
+public final class SettingsStore: SettingsStoring {
+    private static let key = "settings"
+    private let defaults: UserDefaults
+    private var current: AppSettings
+
+    public var onChange: ((AppSettings) -> Void)?
+
+    public var settings: AppSettings {
+        get { current }
+        set {
+            guard newValue != current else { return }
+            current = newValue
+            if let data = try? JSONEncoder().encode(newValue) {
+                defaults.set(data, forKey: Self.key)
+            }
+            NotificationCenter.default.post(name: .voiceSettingsChanged, object: self)
+            onChange?(newValue)
+        }
+    }
+
+    public init(defaults: UserDefaults = .standard) {
+        self.defaults = defaults
+        current = Self.decode(defaults.data(forKey: Self.key))
+    }
+
+    /// Field by field, so one missing or damaged value never loses the others.
+    private static func decode(_ data: Data?) -> AppSettings {
+        var result = AppSettings()
+        guard let data,
+              let object = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any]
+        else { return result }
+
+        func value<T: Decodable>(_ type: T.Type, _ name: String) -> T? {
+            guard let raw = object[name],
+                  let data = try? JSONSerialization.data(withJSONObject: raw, options: .fragmentsAllowed)
+            else { return nil }
+            return try? JSONDecoder().decode(T.self, from: data)
+        }
+
+        if let v = value(Hotkey.self, "hotkey") { result.hotkey = v }
+        if let v = value(PolishEngine.self, "engine") { result.engine = v }
+        if let v = value(Bool.self, "codexFallback") { result.codexFallback = v }
+        if let v = object["glossary"] as? [Any] { result.glossary = v.compactMap { $0 as? String } }
+        if let v = value(Bool.self, "keepHistory") { result.keepHistory = v }
+        return result
+    }
+}
