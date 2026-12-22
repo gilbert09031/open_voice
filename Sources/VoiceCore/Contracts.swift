@@ -159,6 +159,8 @@ public struct Hotkey: Codable, Sendable, Equatable {
     }
     /// Right Control, tapped on its own.
     public static let standard = Hotkey(keyCode: 62, modifiers: 0)
+    /// Right-hand modifier keys without any other key; needs Accessibility, unlike ordinary combinations.
+    public var isModifierTap: Bool { ModifierTap.supports(self) }
 }
 
 public struct AppSettings: Codable, Sendable, Equatable {
