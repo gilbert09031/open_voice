@@ -14,3 +14,8 @@ public struct GlossaryTerm: Codable, Sendable, Equatable, ExpressibleByStringLit
     }
     public init(stringLiteral value: String) { self.init(value) }
 }
+
+/// Asks a model once how Korean speakers say each term. Missing keys mean it could not tell.
+public protocol TermReading: Sendable {
+    func readings(for terms: [String]) async -> [String: [String]]
+}

@@ -18,6 +18,14 @@ enum PolishText {
         return !zip(words, words.dropFirst()).contains { $0 == $1 }
     }
 
+    /// One line, without characters that could pass for a tag, at most 40 characters.
+    static func clean(_ term: String) -> String {
+        let line = term.components(separatedBy: CharacterSet.controlCharacters.union(.newlines).union(CharacterSet(charactersIn: "<>")))
+            .joined(separator: " ")
+            .trimmingCharacters(in: .whitespaces)
+        return line.prefix(40).trimmingCharacters(in: .whitespaces)
+    }
+
     static func glossary(_ terms: [String]) -> [String] {
         var seen = Set<String>()
         var result: [String] = []
