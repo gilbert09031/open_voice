@@ -51,19 +51,24 @@ public struct PolishOptions: Sendable, Equatable {
     /// Try Codex when Claude fails quickly (not logged in, limit reached). Never after a timeout.
     public var codexFallback: Bool
     public var glossary: [GlossaryTerm]
+    public var commands: [SpokenCommand]
+    public var symbols: [SpokenSymbol]
     /// Seconds to wait for Claude; nil waits until it answers or the user cancels.
     public var timeout: TimeInterval?
-    public init(engine: PolishEngine = .claude, codexFallback: Bool = false, glossary: [GlossaryTerm] = [], timeout: TimeInterval? = nil) {
+    public init(engine: PolishEngine = .claude, codexFallback: Bool = false, glossary: [GlossaryTerm] = [],
+                commands: [SpokenCommand] = [], symbols: [SpokenSymbol] = [], timeout: TimeInterval? = nil) {
         self.engine = engine
         self.codexFallback = codexFallback
         self.glossary = glossary
+        self.commands = commands
+        self.symbols = symbols
         self.timeout = timeout
     }
 }
 
 public struct PolishResult: Sendable, Equatable {
     public var text: String
-    /// The engine that produced `text`; `.raw` means the transcript is unchanged.
+    /// The engine that produced `text`; `.raw` means no model was used: the transcript, with spoken commands applied.
     public var engine: PolishEngine
     /// Why the raw text was used, or nil. User-facing Korean, short.
     public var note: String?
@@ -181,12 +186,15 @@ public struct AppSettings: Codable, Sendable, Equatable {
     public var engine: PolishEngine = .claude
     public var codexFallback = false
     public var glossary = AppSettings.defaultGlossary
+    public var commands = AppSettings.defaultCommands
+    public var symbols = AppSettings.defaultSymbols
     /// Pause music and video while dictating.
     public var pauseMedia = true
     public var keepHistory = true
     public init() {}
     public var polishOptions: PolishOptions {
-        PolishOptions(engine: engine, codexFallback: codexFallback, glossary: glossary)
+        PolishOptions(engine: engine, codexFallback: codexFallback, glossary: glossary,
+                      commands: commands, symbols: symbols)
     }
 }
 

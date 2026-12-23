@@ -4,13 +4,14 @@ import ServiceManagement
 import VoiceCore
 
 @_spi(Checks) public enum SettingsSection: String, CaseIterable, Identifiable {
-    case general, polish, glossary, history
+    case general, polish, glossary, commands, history
     public var id: String { rawValue }
     var title: String {
         switch self {
         case .general: "일반"
         case .polish: "다듬기"
         case .glossary: "용어"
+        case .commands: "명령어"
         case .history: "기록"
         }
     }

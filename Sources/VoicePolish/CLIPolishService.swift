@@ -118,12 +118,15 @@ private final class CLIPolishSession: PolishSession, @unchecked Sendable {
         }
         if unusable { return result(raw, .raw, Failure.cancelled.note(options.engine)) }
 
-        let text = raw.trimmingCharacters(in: .whitespacesAndNewlines)
-        if options.engine == .raw || PolishText.needsNoPolish(text) {
+        let trimmed = raw.trimmingCharacters(in: .whitespacesAndNewlines)
+        let applied = SpokenCommands.apply(trimmed, commands: options.commands, symbols: options.symbols)
+        let text = applied.text
+        let unpolished = text == trimmed ? raw : text
+        if options.engine == .raw || applied.hint == nil && PolishText.needsNoPolish(text) {
             take()?.terminate()
-            return result(raw, .raw)
+            return result(unpolished, .raw)
         }
-        let request = PolishText.wrap(text, terms: Vocabulary.matches(in: text, glossary: options.glossary))
+        let request = PolishText.wrap(text, terms: Vocabulary.matches(in: text, glossary: options.glossary), hint: applied.hint)
 
         var engine = options.engine
         // Long dictation takes long to rewrite, so there is no limit unless one is asked for; Escape stops waiting.
@@ -141,10 +144,13 @@ private final class CLIPolishSession: PolishSession, @unchecked Sendable {
         case .failure(let failure):
             // The user chose Claude, so its reason is the useful one even if the fallback failed too.
             let (reason, source) = failure == .cancelled ? (failure, engine) : firstFailure ?? (failure, engine)
-            return result(raw, .raw, reason.note(source))
+            return result(unpolished, .raw, reason.note(source))
         case .text(let answer):
             let cleaned = PolishText.unwrap(answer, raw: text)
-            if let note = PolishText.rejection(of: cleaned, raw: text) { return result(raw, .raw, note) }
+            if let note = PolishText.rejection(of: cleaned, raw: text) { return result(unpolished, .raw, note) }
+            guard SpokenCommands.survived(applied.protected, in: cleaned) else {
+                return result(unpolished, .raw, "교정 결과에서 명령어가 바뀌어 원문을 사용했어요")
+            }
             return result(cleaned, engine)
         }
     }
