@@ -19,8 +19,9 @@ import VoiceCore
 /// Lives only while the window is open.
 @MainActor @Observable
 final class SettingsModel {
-    @ObservationIgnored private let store: any SettingsStoring
+    @ObservationIgnored let store: any SettingsStoring
     @ObservationIgnored private let historyStore: any HistoryStoring
+    @ObservationIgnored let termReader: (any TermReading)?
     @ObservationIgnored private let applyHotkey: (Hotkey) -> String?
     @ObservationIgnored private let formatHotkey: (Hotkey) -> String
     @ObservationIgnored private let isTrusted: () -> Bool
@@ -38,11 +39,12 @@ final class SettingsModel {
     private(set) var hotkeyError: String?
     var askToDeleteHistory = false
 
-    init(store: any SettingsStoring, history: any HistoryStoring,
+    init(store: any SettingsStoring, history: any HistoryStoring, termReader: (any TermReading)?,
          applyHotkey: @escaping (Hotkey) -> String?, formatHotkey: @escaping (Hotkey) -> String,
          isTrusted: @escaping () -> Bool, requestTrust: @escaping () -> Void) {
         self.store = store
         self.historyStore = history
+        self.termReader = termReader
         self.applyHotkey = applyHotkey
         self.formatHotkey = formatHotkey
         self.isTrusted = isTrusted
@@ -72,7 +74,7 @@ final class SettingsModel {
         history = section == .history ? historyStore.entries : []
     }
 
-    private func change(_ body: (inout AppSettings) -> Void) {
+    func change(_ body: (inout AppSettings) -> Void) {
         var value = store.settings
         body(&value)
         store.settings = value
@@ -152,26 +154,6 @@ final class SettingsModel {
 
     func setEngine(_ engine: PolishEngine) { change { $0.engine = engine } }
     func setCodexFallback(_ on: Bool) { change { $0.codexFallback = on } }
-
-    // MARK: Glossary
-
-    func addTerm(_ term: String) -> Bool {
-        guard let list = Glossary.adding(term, to: store.settings.glossary) else { return false }
-        change { $0.glossary = list }
-        return true
-    }
-
-    func renameTerm(_ old: String, to term: String) -> Bool {
-        let list = store.settings.glossary
-        guard let index = list.firstIndex(of: old),
-              let result = Glossary.replacing(at: index, with: term, in: list) else { return false }
-        change { $0.glossary = result }
-        return true
-    }
-
-    func removeTerm(_ term: String) {
-        change { $0.glossary.removeAll { $0 == term } }
-    }
 
     // MARK: History
 

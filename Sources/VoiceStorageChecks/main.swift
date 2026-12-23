@@ -116,9 +116,9 @@ func footprint() -> Double {
     check("glossary trims", Glossary.adding("  Swift \n", to: []) == ["Swift"])
     check("glossary refuses empty", Glossary.adding("   ", to: []) == nil)
     check("glossary refuses duplicate", Glossary.adding(" swift", to: ["Swift"]) == nil)
-    check("glossary edit may change own case", Glossary.replacing(at: 0, with: "SWIFT", in: ["Swift", "Go"]) == ["SWIFT", "Go"])
-    check("glossary edit refuses duplicate and empty",
-          Glossary.replacing(at: 0, with: "go", in: ["Swift", "Go"]) == nil && Glossary.replacing(at: 0, with: " ", in: ["Swift"]) == nil)
+    func renamed(_ term: String, in list: [GlossaryTerm]) -> [GlossaryTerm]? { Glossary.replacing(at: 0, with: term, heard: [], shown: [], in: list) }
+    check("glossary edit may change own case", renamed("SWIFT", in: ["Swift", "Go"]) == ["SWIFT", "Go"])
+    check("glossary edit refuses duplicate and empty", renamed("go", in: ["Swift", "Go"]) == nil && renamed(" ", in: ["Swift"]) == nil)
     check("modifier masks", HotkeyInput.carbonModifiers(.command) == 0x100 && HotkeyInput.carbonModifiers(.shift) == 0x200
           && HotkeyInput.carbonModifiers(.option) == 0x800 && HotkeyInput.carbonModifiers(.control) == 0x1000
           && HotkeyInput.carbonModifiers([.command, .shift, .option, .control, .capsLock, .function]) == 0x1B00)
@@ -265,6 +265,9 @@ func footprint() -> Double {
     print(String(format: "footprint MB: before open %.1f, open %.1f, after close %.1f, after all renders %.1f", before, during, after, footprint()))
 }
 
-MainActor.assumeIsolated { run() }
+MainActor.assumeIsolated {
+    run()
+    vocabularyChecks()
+}
 print(failures == 0 ? "ALL PASSED" : "\(failures) FAILED")
 exit(failures == 0 ? 0 : 1)

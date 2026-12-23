@@ -65,10 +65,11 @@ open ~/Applications/VoiceInput.app
 | 데이터 | 처리하는 곳 |
 | --- | --- |
 | 음성 | 이 Mac. 저장하지 않습니다 |
-| 받아쓴 글과 등록한 용어 | 다듬을 때 Anthropic(Claude) 또는 OpenAI(Codex)로 전송 |
+| 받아쓴 글과 관련 용어 | 다듬을 때 Anthropic(Claude) 또는 OpenAI(Codex)로 전송 |
 | 받아쓰기 기록 | 이 Mac의 `~/Library/Application Support/VoiceInput`에 최근 50개. 끄거나 지울 수 있습니다 |
 
 - 엔진을 **원문 그대로**로 바꾸면 받아쓴 글을 보내지 않습니다.
+- 틀리는 표기 없이 추가한 용어는 한글 발음을 만들기 위해 Claude로 한 번 전송됩니다. 엔진 설정과 관계없습니다.
 - 비밀번호 입력란에는 붙여 넣지 않습니다.
 - 붙여 넣을 때 쓴 클립보드는 잠시 뒤 원래 내용으로 되돌립니다. 원래 내용이 너무 크면 되돌리지 못합니다.
 
@@ -78,7 +79,7 @@ open ~/Applications/VoiceInput.app
 <summary><b>동작 방식과 자원 사용</b></summary>
 
 ```text
-마이크 → Apple 음성 인식 → Claude 또는 Codex로 다듬기 → 커서 위치에 붙여넣기
+마이크 → Apple 음성 인식 → 관련 용어 선택 → Claude 또는 Codex로 다듬기 → 커서 위치에 붙여넣기
 ```
 
 - 음성 인식은 macOS에 내장된 `SpeechTranscriber`를 씁니다. 첫 실행 때 인식 모델을 내려받을 수 있습니다.
@@ -91,7 +92,7 @@ open ~/Applications/VoiceInput.app
 <details>
 <summary><b>알려진 한계</b></summary>
 
-- 전혀 다른 말로 잘못 들린 단어는 고쳐지지 않을 수 있습니다.
+- 전혀 다른 말로 잘못 들린 단어는 고쳐지지 않을 수 있습니다. **설정 → 기록**에서 틀린 단어를 등록하면 다음부터 찾기 쉬워집니다.
 - 12자 이하의 짧은 말은 다듬지 않을 수 있어, 용어도 그대로 남습니다.
 - 한 번에 최대 5분까지 받아씁니다.
 - 미디어 제어는 macOS의 비공개 기능을 씁니다. 업데이트로 막히면 음악이 멈추지 않지만, 받아쓰기는 그대로 됩니다.

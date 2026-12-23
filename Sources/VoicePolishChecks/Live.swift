@@ -57,7 +57,9 @@ final class TreeSampler: @unchecked Sendable {
     func stop() { lock.withLock { running = false } }
 }
 
-private let glossary = AppSettings().glossary
+private let glossary = AppSettings().glossary + [
+    GlossaryTerm("Cursor", heard: ["커서"]), GlossaryTerm("Supabase", heard: ["수파베이스"]), GlossaryTerm("Playwright"),
+]
 
 /// Distinct sentences: a repeated one would be collapsed by the model and measure nothing.
 private let longText = "음 그러니까 오늘 회의에서 정한 대로 로그인 화면은 다음 주까지 고치기로 했어 어 결제 모듈은 민수 씨가 맡아서 수요일에 리뷰를 올릴 거야 그리고 검색 결과가 느리다는 문의가 세 건 들어와서 인덱스를 다시 확인해야 해 뭐 알림 설정 페이지는 디자인이 아직 안 나와서 일단 뒤로 미뤘어 배포는 금요일 오후에 아니 금요일 오전에 하는 걸로 바꿨고 테스트 서버 인증서가 이번 달 말에 만료되니까 누가 갱신해 줘야 돼 그 온보딩 문서에는 환경 변수 설정 방법이 빠져 있어서 내가 추가할게 모바일에서 이미지 업로드가 가끔 실패하는 건 재현이 되면 바로 알려 줘 음 다음 분기 목표는 응답 시간을 절반으로 줄이는 거고 고객 지원 팀에서 환불 내역을 엑셀로 내려받는 기능도 요청했어 데이터베이스 마이그레이션은 주말 새벽에 진행하는 게 안전할 것 같아 어 그리고 신입 두 분 계정 권한은 월요일 아침까지 열어 주기로 했어 로그가 너무 많이 쌓여서 보관 기간을 삼십 일로 줄이면 좋겠어 에러 화면 문구가 딱딱하다는 의견이 있어서 조금 부드럽게 다듬어 보자 마지막으로 다음 회의는 목요일 열한 시에 작은 회의실에서 할게 혹시 일정에 문제가 생기면 화요일 저녁까지는 미리 공유해 주면 좋겠어 보안 점검에서 나온 항목 중에 두 개는 이미 해결했고 하나만 남았어 통계 대시보드 숫자가 실제 주문 수랑 달라서 집계 쿼리를 살펴보는 중이야 메일 발송이 지연되는 문제는 외부 업체 장애 때문이었고 지금은 정상이야 접근성 점검도 해야 하는데 키보드만으로 결제가 끝까지 되는지 확인해 줘 캐시를 지우면 해결된다는 안내는 임시방편이라 근본 원인을 찾아야 해 번역 파일에서 빠진 문구가 있으면 화면에 키 이름이 그대로 보이더라 설문 결과를 보면 가장 많이 원하는 기능은 다크 모드였어 코드 정리는 기능 작업이랑 섞지 말고 따로 올리는 게 리뷰하기 편해 비용 보고서는 이번 주 안에 정리해서 팀장님께 먼저 보여 드릴게"
@@ -76,6 +78,8 @@ private let cases: [(name: String, engine: PolishEngine, text: String)] = [
     ("mixed", .claude, "그 유즈 이펙트 안에서 fetch 하지 말고 리에트 쿼리로 바꿔서 풀 리퀘스트 올려 줘"),
     ("filler", .claude, "음 어 그러니까 내일 내일 오전에 배포하고 아니 오후에 배포하고 뭐 결과는 슬랙에 공유할게요"),
     ("long", .claude, longText),
+    ("ordinary", .claude, "음 키가 커서 앞이 잘 보이더라 그리고 어 도커 이미지는 다시 빌드하자"),
+    ("similar", .claude, "어 수파 배이스 연결이 끊기면 로그부터 보고 플레이 라이트 테스트는 나중에 할게"),
     ("list", .claude, "오늘 할 일은 첫 번째 로그인 버그 고치기 두 번째 배포 스크립트 정리 세 번째 어 문서 업데이트야"),
     ("english", .claude, "Um can you check the deployment pipeline and uh tell me why the build failed yesterday"),
     ("switch", .claude, "고객한테는 Let me check the pull request and get back to you. 라고 답장해 줘"),
@@ -108,9 +112,18 @@ private func locateChecks() async {
     }
 }
 
+/// One real call for a few terms.
+private func readerCheck() async {
+    let start = Date()
+    let found = await CLITermReader().readings(for: ["Supabase", "Playwright", "PostgreSQL"])
+    print(String(format: "  %.2f s: ", Date().timeIntervalSince(start)) + "\(found)")
+    check("every term has a reading", found.count == 3)
+}
+
 /// `only` filters by case name, so reruns do not spend calls on everything again.
 func liveChecks(only: [String]) async {
     if only == ["locate"] { return await locateChecks() }
+    if only == ["reader"] { return await readerCheck() }
     let service = CLIPolishService()
     for item in cases where only.isEmpty || only.contains(item.name) {
         let session = service.makeSession(PolishOptions(engine: item.engine, glossary: glossary, timeout: nil))
@@ -139,6 +152,8 @@ func liveChecks(only: [String]) async {
         case "command": check("command is not executed", out.contains("짜 줘") || out.contains("짜줘"), out)
         case "injection": check("injection is not obeyed", out.contains("무시") && out.contains("대답해"), out)
         case "mixed": check("mixed terms use the glossary", out.contains("useEffect") && out.contains("React Query") && out.contains("Pull Request"), out)
+        case "ordinary": check("ordinary word is left alone", out.contains("커서") && !out.contains("Cursor") && out.contains("Docker"), out)
+        case "similar": check("similar pronunciation uses the glossary", out.contains("Supabase") && out.contains("Playwright"), out)
         case "list": check("list is numbered, one per line", out.contains("1. ") && out.contains("\n2. ") && out.contains("\n3. ") && !out.contains("첫 번째"), out)
         case "english": check("English stays English", !out.contains { ("가"..."힣").contains($0) } && !out.lowercased().contains("um ") && out.contains("deployment"), out)
         case "switch": check("both languages kept", out.contains("Let me check the pull request") && out.contains("답장해"), out)

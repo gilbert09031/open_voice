@@ -6,6 +6,7 @@ import VoiceCore
 public final class SettingsWindowController {
     private let settings: any SettingsStoring
     private let history: any HistoryStoring
+    private let termReader: (any TermReading)?
     private let applyHotkey: (Hotkey) -> String?
     private let formatHotkey: (Hotkey) -> String
     private let isAccessibilityTrusted: () -> Bool
@@ -18,12 +19,14 @@ public final class SettingsWindowController {
     /// - Parameter applyHotkey: registers the hotkey; returns a user-facing message if refused.
     public init(settings: any SettingsStoring,
                 history: any HistoryStoring,
+                termReader: (any TermReading)? = nil,
                 applyHotkey: @escaping (Hotkey) -> String?,
                 formatHotkey: @escaping (Hotkey) -> String,
                 isAccessibilityTrusted: @escaping () -> Bool,
                 requestAccessibility: @escaping () -> Void) {
         self.settings = settings
         self.history = history
+        self.termReader = termReader
         self.applyHotkey = applyHotkey
         self.formatHotkey = formatHotkey
         self.isAccessibilityTrusted = isAccessibilityTrusted
@@ -45,7 +48,7 @@ public final class SettingsWindowController {
     }
 
     private func makeWindow() -> NSWindow {
-        let model = SettingsModel(store: settings, history: history,
+        let model = SettingsModel(store: settings, history: history, termReader: termReader,
                                   applyHotkey: applyHotkey, formatHotkey: formatHotkey,
                                   isTrusted: isAccessibilityTrusted, requestTrust: requestAccessibility)
         let host = NSHostingController(rootView: SettingsView(model: model))
