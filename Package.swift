@@ -12,5 +12,7 @@ let package = Package(
         .executableTarget(name: "VoiceSpeechChecks", dependencies: ["VoiceCore", "VoiceSpeech"], swiftSettings: v5),
         .target(name: "VoicePolish", dependencies: ["VoiceCore"], swiftSettings: v5),
         .executableTarget(name: "VoicePolishChecks", dependencies: ["VoiceCore", "VoicePolish"], swiftSettings: v5),
+        .target(name: "VoiceInsert", dependencies: ["VoiceCore"], swiftSettings: v5),
+        .executableTarget(name: "VoiceInsertChecks", dependencies: ["VoiceCore", "VoiceInsert"], swiftSettings: v5),
     ]
 )
