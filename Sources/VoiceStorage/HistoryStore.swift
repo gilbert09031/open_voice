@@ -8,6 +8,14 @@ public final class HistoryStore: ListStore<HistoryEntry>, HistoryStoring {
     }
 }
 
+@MainActor
+public final class AgentRunStore: ListStore<AgentRun>, AgentRunStoring {
+    public init(directory: URL? = nil, limit: Int = 50) {
+        super.init(name: "agent-runs", changed: .voiceAgentRunsChanged, directory: directory, limit: limit)
+    }
+    public var runs: [AgentRun] { entries }
+}
+
 /// A short list kept in one JSON file.
 @MainActor
 public class ListStore<Element: Codable & Sendable> {

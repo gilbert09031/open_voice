@@ -8,6 +8,10 @@ private let maxLines: CGFloat = 3
 
 final class PanelContentView: NSView {
     var onCopy: (() -> Void)?
+    var onDecision: ((Bool) -> Void)?
+    var isAgent = false
+    let allowButton = FirstClickButton(title: "실행", target: nil, action: nil)
+    let refuseButton = FirstClickButton(title: "취소", target: nil, action: nil)
     let copyButton = FirstClickButton(title: "복사", target: nil, action: nil)
 
     private let status = NSTextField(labelWithString: "")
@@ -36,7 +40,14 @@ final class PanelContentView: NSView {
         copyButton.target = self
         copyButton.action = #selector(copyPressed)
         copyButton.setAccessibilityLabel("결과 복사")
-        for view in [status, note, transcript, copyButton] { addSubview(view) }
+        for (button, action) in [(allowButton, #selector(allowPressed)), (refuseButton, #selector(refusePressed))] {
+            button.controlSize = .regular
+            button.bezelStyle = .push
+            button.target = self
+            button.action = action
+            button.isHidden = true
+        }
+        for view in [status, note, transcript, copyButton, allowButton, refuseButton] { addSubview(view) }
     }
 
     required init?(coder: NSCoder) { fatalError() }
@@ -51,11 +62,13 @@ final class PanelContentView: NSView {
     func apply(phase: PanelPhase, transcript update: TranscriptUpdate) -> NSSize {
         var noteText: String?
         var showsCopy = false
+        var asks = false
+        var lines = maxLines
         switch phase {
         case .listening:
-            status.stringValue = "듣는 중"
+            status.stringValue = isAgent ? "컴퓨터 유즈 · 듣는 중" : "듣는 중"
             dotColor = .systemRed
-            transcript.set(update.finalized, update.volatile, placeholder: "말씀하세요…")
+            transcript.set(update.finalized, update.volatile, placeholder: isAgent ? "무엇을 할까요?" : "말씀하세요…")
         case .polishing:
             status.stringValue = "다듬는 중"
             dotColor = .systemBlue
@@ -70,9 +83,21 @@ final class PanelContentView: NSView {
             status.stringValue = "실패"
             dotColor = .systemOrange
             transcript.set(message, "", placeholder: "알 수 없는 오류", showsStart: true)
+        case .working(let step):
+            status.stringValue = "컴퓨터 유즈 · 진행 중 (esc로 중단)"
+            dotColor = .systemBlue
+            noteText = step
+            transcript.set(update.finalized, update.volatile, placeholder: "")
+        case .confirm(let question):
+            status.stringValue = "확인이 필요해요"
+            dotColor = .systemOrange
+            asks = true
+            // What is about to happen must be readable in full.
+            lines = 8
+            transcript.set(question, "", placeholder: "", showsStart: true)
         }
 
-        bodyHeight = max(bodyHeight, min(transcript.contentHeight, lineHeight * maxLines))
+        bodyHeight = max(bodyHeight, min(transcript.contentHeight, lineHeight * lines))
         let width = panelWidth - padding * 2
         status.sizeToFit()
         status.frame = NSRect(x: padding + 14, y: 12 + (headerHeight - status.frame.height) / 2,
@@ -87,6 +112,19 @@ final class PanelContentView: NSView {
         transcript.frame = NSRect(x: padding, y: 12 + headerHeight + 6, width: width, height: bodyHeight)
         transcript.needsDisplay = true
         var height = transcript.frame.maxY
+
+        allowButton.isHidden = !asks
+        refuseButton.isHidden = !asks
+        if asks {
+            var right = panelWidth - padding
+            for button in [allowButton, refuseButton] {
+                button.sizeToFit()
+                right -= button.frame.width
+                button.frame.origin = NSPoint(x: right, y: height + 8)
+                right -= 8
+            }
+            height = allowButton.frame.maxY
+        }
 
         note.isHidden = noteText?.isEmpty ?? true
         if !note.isHidden {
@@ -108,6 +146,9 @@ final class PanelContentView: NSView {
         dotColor.setFill()
         NSBezierPath(ovalIn: NSRect(x: padding, y: 12 + headerHeight / 2 - 4, width: 8, height: 8)).fill()
     }
+
+    @objc private func allowPressed() { onDecision?(true) }
+    @objc private func refusePressed() { onDecision?(false) }
 
     @objc private func copyPressed() {
         onCopy?()

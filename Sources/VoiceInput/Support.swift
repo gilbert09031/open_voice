@@ -40,7 +40,7 @@ final class TrustPromptingInserter: TextInserting {
     }
 }
 
-/// Keeps App Nap away while an utterance is in progress, and not a moment longer.
+/// Keeps App Nap away while an utterance or a command is in progress, and not a moment longer.
 @MainActor
 final class DictationActivity {
     private var token: (any NSObjectProtocol)?

@@ -2,10 +2,12 @@ import AppKit
 import VoiceCore
 
 @MainActor
-public final class LivePanel: LivePanelPresenting {
+public final class LivePanel: AgentPanelPresenting {
     private static let minimumInterval: TimeInterval = 0.1
 
     private let onCopy: (String) -> Void
+    private let isAgent: Bool
+    public var onDecision: ((Bool) -> Void)?
     private var panel: NSPanel?
     private var content: PanelContentView?
     private var phase: PanelPhase = .listening
@@ -20,7 +22,9 @@ public final class LivePanel: LivePanelPresenting {
     @_spi(Checks) public var window: NSWindow? { panel }
     @_spi(Checks) public var shownText: String { content?.shownText ?? "" }
 
-    public init(onCopy: @escaping (String) -> Void) {
+    /// - Parameter isAgent: the panel asks for a command instead of text to type.
+    public init(isAgent: Bool = false, onCopy: @escaping (String) -> Void) {
+        self.isAgent = isAgent
         self.onCopy = onCopy
     }
 
@@ -45,8 +49,8 @@ public final class LivePanel: LivePanelPresenting {
         guard panel != nil, update != transcript else { return }
         // Late recognizer callbacks must not overwrite the final text or an error.
         switch phase {
-        case .done, .failed: return
-        case .listening, .polishing: break
+        case .done, .failed, .confirm: return
+        case .listening, .polishing, .working: break
         }
         transcript = update
         guard pendingFlush == nil else { return }
@@ -93,6 +97,10 @@ public final class LivePanel: LivePanelPresenting {
         return rep.representation(using: .png, properties: [:])
     }
 
+    @_spi(Checks) public func clickDecision(_ allow: Bool) {
+        (allow ? content?.allowButton : content?.refuseButton)?.performClick(nil)
+    }
+
     @_spi(Checks) public func clickCopy() { content?.copyButton.performClick(nil) }
 
     private func makePanel() {
@@ -107,9 +115,14 @@ public final class LivePanel: LivePanelPresenting {
         panel.backgroundColor = .clear
         panel.hasShadow = true
         panel.animationBehavior = .none
-        panel.setAccessibilityTitle("받아쓰기")
+        panel.setAccessibilityTitle(isAgent ? "컴퓨터 유즈" : "받아쓰기")
 
         let content = PanelContentView(frame: panel.frame)
+        content.isAgent = isAgent
+        content.onDecision = { [weak self] allowed in
+            guard let self, case .confirm = self.phase else { return }
+            self.onDecision?(allowed)
+        }
         content.onCopy = { [weak self] in
             guard let self, case .done(let text, _) = self.phase else { return }
             self.onCopy(text)

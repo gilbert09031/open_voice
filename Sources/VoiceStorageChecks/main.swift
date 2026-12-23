@@ -77,6 +77,21 @@ func footprint() -> Double {
     check("damaged fields fall back one by one", damaged == expected)
     check("non JSON value falls back", loaded("not json") == AppSettings())
 
+    let agent = loaded(#"{"agentModel":"deepseek","agentHotkey":{"keyCode":54,"modifiers":0},"agentBlockedApps":["a.b",3]}"#)
+    check("computer use settings load", agent.agentModel == .deepseek && agent.agentHotkey.keyCode == 54 && agent.agentBlockedApps == ["a.b"])
+    check("unknown model falls back", loaded(#"{"agentModel":"ergo"}"#).agentModel == .claude)
+    let clash = loaded(#"{"hotkey":{"keyCode":60,"modifiers":32768}}"#)
+    check("the two hotkeys never load equal", clash.hotkey.keyCode == 60 && clash.agentHotkey != clash.hotkey)
+
+    // Computer use runs
+    let runFolder = temp.appending(path: "runs", directoryHint: .isDirectory)
+    let runs = AgentRunStore(directory: runFolder, limit: 2)
+    let sample = (1...3).map { AgentRun(model: .codex, command: "\($0)", outcome: .done, message: "", steps: $0, seconds: 1) }
+    sample.forEach(runs.add)
+    runs.flush()
+    check("runs round trip", AgentRunStore(directory: runFolder, limit: 2).runs == [sample[2], sample[1]]
+          && (try? manager.contentsOfDirectory(atPath: runFolder.path)) == ["agent-runs.json"])
+
     // History
     let folder = temp.appending(path: "history", directoryHint: .isDirectory)
     let file = folder.appending(path: "history.json")
@@ -136,7 +151,7 @@ func footprint() -> Double {
     check("two right keys are one combination, in any order",
           tapped([(62, 0x2000, 0, 5), (60, 0x2004, 0.1, 5), (60, 0x2000, 0.2, 5), (62, 0, 0.3, 5)]) == [1060]
           && tapped([(60, 0x4, 0, 5), (62, 0x2004, 0.1, 5), (60, 0x2000, 0.2, 5), (62, 0, 0.3, 5)]) == [1060])
-    check("combination of right keys is a tap", Hotkey(keyCode: 60, modifiers: 0x8000).isModifierTap
+    check("combination is the computer use standard", Hotkey.agentStandard.isModifierTap && Hotkey.agentStandard.modifiers == 0x8000
           && !Hotkey(keyCode: 62, modifiers: 0x2000).isModifierTap && !Hotkey(keyCode: 49, modifiers: 0x1000).isModifierTap)
     check("combination used with a key, or pressed again halfway",
           tapped([(62, 0x2000, 0, 5), (60, 0x2004, 0.1, 5), (60, 0x2000, 0.2, 6), (62, 0, 0.3, 6)]).isEmpty
@@ -218,7 +233,15 @@ func footprint() -> Double {
             render(section.rawValue)
         }
 
+        controller.select(.agent)
+        controller.beginRecordingAgent()
+        controller.recordKey(49, [.command, .shift])
+        check("computer use hotkey is saved separately", ui.settings.agentHotkey == Hotkey(keyCode: 49, modifiers: 0x300)
+              && ui.settings.hotkey == .standard && applied.isEmpty)
         controller.select(.general)
+        controller.beginRecording()
+        controller.recordKey(49, [.command, .shift])
+        check("same hotkey for both is refused", controller.hotkeyError != nil && ui.settings.hotkey == .standard && applied.isEmpty)
         controller.beginRecording()
         check("recording state visible to app", controller.isRecordingHotkey)
         render("general-recording")

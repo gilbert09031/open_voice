@@ -146,6 +146,10 @@ public enum PanelPhase: Sendable, Equatable {
     /// Final state. `note` is set when something fell back (raw text used, only copied).
     case done(text: String, note: String?)
     case failed(message: String)
+    /// Computer use: what is being done right now.
+    case working(step: String)
+    /// Computer use: waits for the user to allow or refuse one action.
+    case confirm(question: String)
 }
 
 @MainActor
@@ -177,6 +181,8 @@ public struct Hotkey: Codable, Sendable, Equatable {
     }
     /// Right Control, tapped on its own.
     public static let standard = Hotkey(keyCode: 62, modifiers: 0)
+    /// Right Control and Right Shift, tapped together.
+    public static let agentStandard = Hotkey(keyCode: 60, modifiers: 0x8000)
     /// Right-hand modifier keys without any other key; needs Accessibility, unlike ordinary combinations.
     public var isModifierTap: Bool { ModifierTap.supports(self) }
 }
@@ -191,6 +197,10 @@ public struct AppSettings: Codable, Sendable, Equatable {
     /// Pause music and video while dictating.
     public var pauseMedia = true
     public var keepHistory = true
+    public var agentHotkey: Hotkey = .agentStandard
+    public var agentModel: AgentModel = .claude
+    /// Bundle identifiers computer use neither reads nor controls, on top of `AgentPolicy.alwaysBlocked`.
+    public var agentBlockedApps: [String] = AppSettings.defaultBlockedApps
     public init() {}
     public var polishOptions: PolishOptions {
         PolishOptions(engine: engine, codexFallback: codexFallback, glossary: glossary,

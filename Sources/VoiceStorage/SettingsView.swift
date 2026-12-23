@@ -22,6 +22,7 @@ struct SettingsView: View {
                 case .polish: PolishSection(model: model)
                 case .glossary: GlossarySection(model: model)
                 case .commands: CommandsSection(model: model)
+                case .agent: AgentSection(model: model)
                 case .history: HistorySection(model: model)
                 }
             }
@@ -49,7 +50,7 @@ private struct GeneralSection: View {
         Form {
             Section("단축키") {
                 LabeledContent("받아쓰기 시작/종료") {
-                    Button(model.isRecording ? "새 단축키를 누르세요…" : model.hotkeyText) {
+                    Button(model.recording == .dictation ? "새 단축키를 누르세요…" : model.hotkeyText) {
                         model.isRecording ? model.stopRecording() : model.startRecording()
                     }
                     .monospacedDigit()
@@ -117,5 +118,82 @@ private struct PolishSection: View {
             }
         }
         .formStyle(.grouped)
+    }
+}
+
+private struct AgentSection: View {
+    let model: SettingsModel
+
+    var body: some View {
+        Form {
+            Section("모델") {
+                Picker("모델", selection: Binding(
+                    get: { model.settings.agentModel },
+                    set: { model.setAgentModel($0) })) {
+                    ForEach(AgentModel.allCases, id: \.self) { Text($0.title).tag($0) }
+                }
+                .pickerStyle(.radioGroup)
+                Note(text: explanation)
+            }
+            Section("단축키") {
+                LabeledContent("말로 시키기 시작/종료") {
+                    Button(model.recording == .agent ? "새 단축키를 누르세요…" : model.agentHotkeyText) {
+                        model.isRecording ? model.stopRecording() : model.startRecording(.agent)
+                    }
+                    .monospacedDigit()
+                }
+                if let error = model.hotkeyError { Note(text: error, warning: true) }
+                Note(text: "실행 중에 esc를 누르면 바로 멈춥니다. 전송, 삭제, 결제처럼 되돌리기 어려운 동작은 먼저 물어봅니다.")
+            }
+            Section("제외할 앱") {
+                ForEach(model.settings.agentBlockedApps.filter { model.appName($0) != nil }, id: \.self) { id in
+                    LabeledContent(model.appName(id) ?? id) { Button("제외 풀기") { model.unblock(id) } }
+                }
+                Button("앱 추가…") { model.chooseAppToBlock() }
+                Note(text: "제외한 앱은 화면을 읽지도 조작하지도 않습니다. 암호 관리 앱, 터미널, 시스템 설정은 항상 제외됩니다.")
+            }
+            Section("최근 실행 \(model.runs.count)개") {
+                if model.runs.isEmpty {
+                    Note(text: "아직 실행한 작업이 없습니다.")
+                } else {
+                    ForEach(model.modelRecords) { record in
+                        LabeledContent(record.id.title) {
+                            Text("\(record.count)번 중 \(record.done)번 완료" + (record.seconds.map { " · 보통 \(seconds($0))" } ?? ""))
+                        }
+                    }
+                    ForEach(model.runs.prefix(10)) { run in
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text(run.command).lineLimit(2)
+                            Text("\(outcome(run.outcome)) · \(run.model.title) · \(run.steps)단계 · \(seconds(run.seconds)) · \(run.message)")
+                                .font(.callout)
+                                .foregroundStyle(.secondary)
+                                .lineLimit(2)
+                        }
+                    }
+                    Button("실행 기록 지우기", role: .destructive) { model.clearRuns() }
+                    Note(text: "완료는 모델이 끝났다고 답한 횟수입니다. 결과가 맞는지는 확인하지 않습니다.")
+                }
+            }
+        }
+        .formStyle(.grouped)
+    }
+
+    private var explanation: String {
+        let sent = "앞에 있는 앱의 버튼 이름과 글자가 "
+        return switch model.settings.agentModel {
+        case .claude: sent + "Anthropic으로 전송됩니다. Claude 구독 사용량을 씁니다."
+        case .deepseek: sent + "OpenGateway로 전송됩니다. OpenCode에 연결된 키를 쓰고 사용한 만큼 요금이 나갑니다."
+        case .codex: sent + "OpenAI로 전송됩니다. ChatGPT 구독 사용량을 씁니다."
+        }
+    }
+
+    private func seconds(_ value: TimeInterval) -> String { String(format: "%.1f초", value) }
+
+    private func outcome(_ value: AgentRun.Outcome) -> String {
+        switch value {
+        case .done: "완료"
+        case .failed: "실패"
+        case .stopped: "중단"
+        }
     }
 }
