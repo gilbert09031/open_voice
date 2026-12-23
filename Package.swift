@@ -12,6 +12,8 @@ let package = Package(
         .executableTarget(name: "VoiceSpeechChecks", dependencies: ["VoiceCore", "VoiceSpeech"], swiftSettings: v5),
         .target(name: "VoicePolish", dependencies: ["VoiceCore"], swiftSettings: v5),
         .executableTarget(name: "VoicePolishChecks", dependencies: ["VoiceCore", "VoicePolish"], swiftSettings: v5),
+        .target(name: "VoiceMedia", dependencies: ["VoiceCore"], swiftSettings: v5),
+        .executableTarget(name: "VoiceMediaChecks", dependencies: ["VoiceCore", "VoiceMedia"], swiftSettings: v5),
         .target(name: "VoiceInsert", dependencies: ["VoiceCore"], swiftSettings: v5),
         .executableTarget(name: "VoiceInsertChecks", dependencies: ["VoiceCore", "VoiceInsert"], swiftSettings: v5),
         .target(name: "VoiceUI", dependencies: ["VoiceCore"], swiftSettings: v5),
@@ -20,6 +22,6 @@ let package = Package(
         .executableTarget(name: "VoiceStorageChecks", dependencies: ["VoiceCore", "VoiceStorage"], swiftSettings: v5),
         .target(name: "VoiceFlow", dependencies: ["VoiceCore"], swiftSettings: v5),
         .executableTarget(name: "VoiceFlowChecks", dependencies: ["VoiceCore", "VoiceFlow"], swiftSettings: v5),
-        .executableTarget(name: "VoiceInput", dependencies: ["VoiceCore", "VoiceSpeech", "VoicePolish", "VoiceInsert", "VoiceUI", "VoiceStorage", "VoiceFlow"], swiftSettings: v5),
+        .executableTarget(name: "VoiceInput", dependencies: ["VoiceCore", "VoiceSpeech", "VoicePolish", "VoiceInsert", "VoiceUI", "VoiceStorage", "VoiceFlow", "VoiceMedia"], swiftSettings: v5),
     ]
 )

@@ -195,6 +195,13 @@ final class FakePolish: PolishService, @unchecked Sendable {
     func clear() { entries = [] }
 }
 
+@MainActor final class FakeMedia: MediaPausing {
+    var calls: [String] = []
+    func pause() { calls.append("pause") }
+    func resume() { calls.append("resume") }
+    func resumeBeforeQuit() { calls.append("quit") }
+}
+
 /// Replaces the safety-limit sleep: each call waits until fired or cancelled.
 final class FakeClock: @unchecked Sendable {
     final class Sleep: @unchecked Sendable {

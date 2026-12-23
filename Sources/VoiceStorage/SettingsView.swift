@@ -59,6 +59,12 @@ private struct GeneralSection: View {
                     Note(text: "⌘, ⌃, ⌥를 포함한 조합이나 오른쪽 ⌃·⌥·⌘·⇧를 하나 또는 여러 개 함께 누르세요. 취소하려면 esc를 누르세요.")
                 }
             }
+            Section("받아쓰기") {
+                Toggle("받아쓰는 동안 미디어 일시정지", isOn: Binding(
+                    get: { model.settings.pauseMedia },
+                    set: { model.setPauseMedia($0) }))
+                Note(text: "재생 중인 음악이나 영상을 멈췄다가 녹음이 끝나면 다시 재생합니다.")
+            }
             Section("시작") {
                 Toggle("로그인 시 자동 실행", isOn: Binding(
                     get: { model.launchesAtLogin },

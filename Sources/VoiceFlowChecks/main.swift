@@ -30,11 +30,13 @@ var failures = 0
     let hotkeys = FakeHotkeys()
     let settings = FakeSettings()
     let history = FakeHistory()
+    let media = FakeMedia()
     let clock = FakeClock()
     var states: [DictationController.State] = []
     lazy var controller: DictationController = {
         let c = DictationController(speech: speech, polish: polish, inserter: inserter, panel: panel,
-                                    hotkeys: hotkeys, settings: settings, history: history, delay: clock.delay)
+                                    hotkeys: hotkeys, settings: settings, history: history,
+                                    media: media, delay: clock.delay)
         c.onStateChange = { [unowned self] in states.append($0) }
         return c
     }()
@@ -246,6 +248,74 @@ var failures = 0
     check("limit sleep cancelled when utterance ends", await until { r.clock.pending == 0 } && r.clock.sleeps.get()[1].state.get().cancelled)
 }
 
+@MainActor func mediaPausing() async {
+    let both = ["pause", "resume"]
+    do {
+        let r = Rig()
+        let start = Gate(), finish = Gate()
+        r.speech.plan.with { $0.startGate = start; $0.finishGate = finish }
+        r.controller.toggle()
+        check("media paused once at start, before recording is ready", r.controller.state == .starting && r.media.calls == ["pause"])
+        start.open()
+        _ = await until { r.controller.state == .listening }
+        check("media stays paused while listening", r.media.calls == ["pause"])
+        r.controller.toggle()
+        check("media resumed when finishing begins, before polishing",
+              r.controller.state == .finishing && r.media.calls == both && r.polish.session?.polished.get() == [])
+        finish.open()
+        _ = await until { r.controller.state == .idle }
+        check("media resumed only once", r.media.calls == both && r.inserter.inserted.count == 1)
+        _ = await r.listen()
+        r.controller.cancel()
+        r.controller.cancel()
+        check("media resumed on cancel, once", r.media.calls == both + both)
+    }
+    do {
+        let r = Rig()
+        let start = Gate()
+        r.speech.plan.with { $0.startGate = start }
+        r.controller.toggle()
+        r.controller.cancel()
+        check("media resumed on cancel while starting", r.media.calls == both)
+        start.open()
+        _ = await until { r.speech.session?.cancels.get() == 1 }
+    }
+    do {
+        let r = Rig()
+        r.speech.plan.with { $0.startError = .microphoneDenied }
+        r.controller.toggle()
+        _ = await until { r.controller.state == .idle }
+        check("media resumed on start error", r.media.calls == both)
+    }
+    do {
+        let r = Rig()
+        r.speech.plan.with { $0.finishError = .audioFailed("x") }
+        _ = await r.listen()
+        _ = await r.finishAndWait()
+        check("media resumed once on finish error", r.panel.failure != nil && r.media.calls == both)
+    }
+    do {
+        let r = Rig()
+        _ = await r.listen()
+        _ = await until { r.clock.pending == 1 }
+        r.clock.sleeps.get().first?.end(cancelled: false)
+        _ = await until { r.controller.state == .idle }
+        check("media resumed at the 5-minute limit", r.media.calls == both)
+    }
+    do {
+        let r = Rig()
+        _ = await r.listen()
+        r.settings.settings.pauseMedia = false
+        _ = await r.finishAndWait()
+        check("media resumed although the setting was turned off meanwhile", r.media.calls == both)
+        _ = await r.listen()
+        _ = await r.finishAndWait()
+        _ = await r.listen()
+        r.controller.cancel()
+        check("media untouched when the setting is off", r.media.calls == both)
+    }
+}
+
 /// Synchronous on purpose: nothing can be delivered on the main thread until it returns.
 func postWhileBlockingMain(_ session: FakeSpeechSession) {
     let posted = DispatchSemaphore(value: 0)
@@ -329,6 +399,7 @@ private struct Weak { weak var object: AnyObject? }
     await cancels()
     await errorsAndNotes()
     await snapshotAndLimit()
+    await mediaPausing()
     await ordering()
     await stress()
     await deallocation()

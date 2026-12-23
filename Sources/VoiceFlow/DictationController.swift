@@ -32,6 +32,7 @@ public final class DictationController {
     private let hotkeys: any HotkeyRegistering
     private let settings: any SettingsStoring
     private let history: any HistoryStoring
+    private let media: (any MediaPausing)?
     private let input: AudioInput
     private let delay: Delay
 
@@ -46,6 +47,7 @@ public final class DictationController {
         var raw: String?
         var finishRequested = false
         var warmedUp = false
+        var pausedMedia = false
         var task: Task<Void, Never>?
         var limit: Task<Void, Never>?
 
@@ -66,6 +68,7 @@ public final class DictationController {
         hotkeys: any HotkeyRegistering,
         settings: any SettingsStoring,
         history: any HistoryStoring,
+        media: (any MediaPausing)? = nil,
         input: AudioInput = .microphone,
         delay: @escaping Delay = { try await Task.sleep(for: .seconds($0), tolerance: .seconds(1)) }
     ) {
@@ -76,6 +79,7 @@ public final class DictationController {
         self.hotkeys = hotkeys
         self.settings = settings
         self.history = history
+        self.media = media
         self.input = input
         self.delay = delay
     }
@@ -101,6 +105,7 @@ public final class DictationController {
         // Once insertion has begun the text may already be in the target app.
         guard let utterance = current, state != .inserting else { return }
         current = nil
+        resumeMedia(for: utterance)
         if let raw = utterance.raw {
             // Giving up on polishing must not lose what was said.
             lastResult = raw
@@ -146,7 +151,18 @@ public final class DictationController {
                 self.fail(utterance, message: Self.message(for: error))
             }
         }
+        if snapshot.pauseMedia, let media {
+            utterance.pausedMedia = true
+            media.pause()
+        }
         state = .starting
+    }
+
+    /// At most once per utterance, so playback the user changes later is left alone.
+    private func resumeMedia(for utterance: Utterance) {
+        guard utterance.pausedMedia else { return }
+        utterance.pausedMedia = false
+        media?.resume()
     }
 
     private func didStart(_ utterance: Utterance, _ session: any SpeechSession) {
@@ -183,6 +199,7 @@ public final class DictationController {
         utterance.task = Task { [weak self] in
             await self?.run(utterance, session)
         }
+        resumeMedia(for: utterance)
         state = .finishing
     }
 
@@ -247,6 +264,7 @@ public final class DictationController {
     }
 
     private func fail(_ utterance: Utterance, message: String, hideAfter: TimeInterval = noteHide) {
+        resumeMedia(for: utterance)
         utterance.polish.cancel()
         panel.setPhase(.failed(message: message))
         end(hideAfter: hideAfter)

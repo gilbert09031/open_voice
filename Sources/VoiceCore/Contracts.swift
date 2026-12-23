@@ -120,6 +120,19 @@ public protocol TextInserting: AnyObject {
     func copy(_ text: String)
 }
 
+// MARK: Media
+
+/// Pauses whatever is playing while the microphone is open.
+@MainActor
+public protocol MediaPausing: AnyObject {
+    /// Returns at once. Does nothing when nothing is playing.
+    func pause()
+    /// Returns at once. Resumes only what the last `pause()` stopped; safe to call at any time, any number of times.
+    func resume()
+    /// Like `resume()`, but returns only once it is done or a short limit has passed. For quitting.
+    func resumeBeforeQuit()
+}
+
 // MARK: UI
 
 public enum PanelPhase: Sendable, Equatable {
@@ -168,6 +181,8 @@ public struct AppSettings: Codable, Sendable, Equatable {
     public var engine: PolishEngine = .claude
     public var codexFallback = false
     public var glossary: [String] = ["React Query", "Pull Request", "TypeScript", "GitHub Actions", "Docker", "useEffect"]
+    /// Pause music and video while dictating.
+    public var pauseMedia = true
     public var keepHistory = true
     public init() {}
     public var polishOptions: PolishOptions {

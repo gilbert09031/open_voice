@@ -50,6 +50,7 @@ public final class SettingsStore: SettingsStoring {
         if let v = value(PolishEngine.self, "engine") { result.engine = v }
         if let v = value(Bool.self, "codexFallback") { result.codexFallback = v }
         if let v = object["glossary"] as? [Any] { result.glossary = v.compactMap { $0 as? String } }
+        if let v = value(Bool.self, "pauseMedia") { result.pauseMedia = v }
         if let v = value(Bool.self, "keepHistory") { result.keepHistory = v }
         return result
     }
